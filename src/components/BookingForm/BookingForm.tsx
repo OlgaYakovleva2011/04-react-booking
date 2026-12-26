@@ -24,19 +24,26 @@ const bookingSchema = z.object({
     .refine((date) => date >= new Date().toLocaleDateString("en-CA"), {
       error: "This date is in the past",
     }),
-  guests: z.coerce.number().min(1, { error: "At least 1 guest" }),
+  guests: z.preprocess(
+    (val) => (val === "" || val === undefined ? NaN : Number(val)),
+    z
+      .number({ error: "At least 1 guest" })
+      .int({ error: "At least 1 guest" })
+      .min(1, { error: "At least 1 guest" }),
+  ),
   mealPlan: z.string().min(1, { error: "Choose a meal plan" }),
   extras: z.array(z.string()),
   comment: z.string().trim().max(200, { error: "Up to 200 characters" }),
 });
 
-type BookingFormValues = z.infer<typeof bookingSchema>;
+type BookingFormInput = z.input<typeof bookingSchema>;
+type BookingFormValues = z.output<typeof bookingSchema>;
 
 export type BookingFormProps = {
   rooms: Room[];
 };
 
-const defaultValues: BookingFormValues = {
+const defaultValues: BookingFormInput = {
   roomId: "",
   name: "",
   phone: "",
@@ -59,7 +66,7 @@ export function BookingForm({ rooms }: BookingFormProps) {
     reset,
     setError,
     formState: { errors, isSubmitting, isSubmitSuccessful },
-  } = useForm<BookingFormValues>({
+  } = useForm<BookingFormInput, unknown, BookingFormValues>({
     resolver: zodResolver(bookingSchema),
     mode: "onTouched",
     defaultValues,
@@ -75,6 +82,7 @@ export function BookingForm({ rooms }: BookingFormProps) {
     try {
       const payload = {
         ...values,
+        guests: Number(values.guests),
         email: values.email || undefined,
       };
       const booking = await createBooking(payload);
